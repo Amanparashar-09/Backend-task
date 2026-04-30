@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Student App</title>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        margin: 0;
+        padding: 0;
+        background: #f7f9fb;
+        color: #222;
+      }
+      header {
+        background: #1d4ed8;
+        color: white;
+        padding: 1rem 1.5rem;
+        text-align: center;
+      }
+      main {
+        max-width: 1100px;
+        margin: 1.5rem auto;
+        padding: 0 1rem;
+      }
+      .layout {
+        display: grid;
+        grid-template-columns: 1fr 1.5fr;
+        gap: 1.5rem;
+        align-items: start;
+      }
+      .card {
+        background: white;
+        border-radius: 12px;
+        padding: 1.25rem;
+        box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+      }
+      .card h2 {
+        margin-top: 0;
+        font-size: 1.25rem;
+      }
+      form label {
+        display: block;
+        margin: 0.75rem 0 0.25rem;
+        font-weight: 600;
+      }
+      form input {
+        width: 100%;
+        padding: 0.75rem;
+        border: 1px solid #d1d5db;
+        border-radius: 8px;
+        font-size: 0.95rem;
+      }
+      form button {
+        margin-top: 1rem;
+        width: 100%;
+        padding: 0.9rem;
+        border: none;
+        border-radius: 10px;
+        background: #2563eb;
+        color: white;
+        font-size: 1rem;
+        cursor: pointer;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      th,
+      td {
+        padding: 0.9rem 0.8rem;
+        border-bottom: 1px solid #e5e7eb;
+        text-align: left;
+      }
+      th {
+        background: #f3f4f6;
+        font-weight: 700;
+      }
+      td button {
+        border: none;
+        border-radius: 8px;
+        padding: 0.55rem 0.75rem;
+        cursor: pointer;
+        font-weight: 600;
+      }
+      .delete-button {
+        background: #ef4444;
+        color: white;
+      }
+      .marks-edit {
+        width: 5.5rem;
+        padding: 0.4rem;
+        border: 1px solid #cbd5e1;
+        border-radius: 6px;
+        font-size: 0.95rem;
+      }
+      .message {
+        margin-top: 1rem;
+        padding: 0.9rem 1rem;
+        border-radius: 10px;
+        display: none;
+      }
+      .message.show {
+        display: block;
+      }
+      .message.success {
+        background: #d1fae5;
+        color: #065f46;
+      }
+      .message.error {
+        background: #fee2e2;
+        color: #991b1b;
+      }
+      @media (max-width: 900px) {
+        .layout {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Student Management App</h1>
+      <p>
+        Fetch, add, delete and edit student marks directly from the browser.
+      </p>
+    </header>
+    <main>
+      <div class="layout">
+        <section class="card">
+          <h2>Add a new student</h2>
+          <form id="studentForm" action="/api/students" method="POST">
+            <label for="name">Name</label>
+            <input id="name" name="name" type="text" required />
+
+            <label for="rollNumber">Roll Number</label>
+            <input id="rollNumber" name="rollNumber" type="text" required />
+
+            <label for="branch">Branch</label>
+            <input id="branch" name="branch" type="text" />
+
+            <label for="marks">Marks (0-100)</label>
+            <input id="marks" name="marks" type="number" min="0" max="100" />
+
+            <button type="submit">Add Student</button>
+          </form>
+        </section>
+
+        <section class="card">
+          <h2>Students</h2>
+          <div class="message" id="message"></div>
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Roll No.</th>
+                <th>Branch</th>
+                <th>Marks</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="studentsBody"></tbody>
+          </table>
+        </section>
+      </div>
+    </main>
+
+    <script>
+      const apiBase = "/api/students";
+      const studentsBody = document.getElementById("studentsBody");
+      const messageEl = document.getElementById("message");
+      const form = document.getElementById("studentForm");
+
+      form.addEventListener("submit", addStudent);
+      fetchStudents();
+
+      async function fetchStudents() {
+        try {
+          const response = await fetch(apiBase);
+          const students = await response.json();
+          renderStudents(students);
+        } catch (error) {
+          showMessage(
+            "Unable to load students. Check your server and MongoDB connection.",
+            "error",
+          );
+        }
+      }
+
+      async function parseApiError(response) {
+        try {
+          const data = await response.json();
+          return data?.message || response.statusText || "Unknown error";
+        } catch {
+          return response.statusText || "Invalid server response";
+        }
+      }
+
+      function renderStudents(students) {
+        studentsBody.innerHTML = "";
+        if (!students.length) {
+          studentsBody.innerHTML =
+            '<tr><td colspan="5">No students found.</td></tr>';
+          return;
+        }
+        students.forEach((student) => {
+          const row = document.createElement("tr");
+          row.appendChild(createCell(student.name));
+          row.appendChild(createCell(student.rollNumber));
+          row.appendChild(createCell(student.branch || "—"));
+          row.appendChild(createMarksCell(student));
+          row.appendChild(createActionsCell(student));
+          studentsBody.appendChild(row);
+        });
+      }
+
+      function createCell(text) {
+        const cell = document.createElement("td");
+        cell.textContent = text;
+        return cell;
+      }
+
+      function createMarksCell(student) {
+        const cell = document.createElement("td");
+        const display = document.createElement("span");
+        display.textContent =
+          student.marks != null ? student.marks : "Click to add";
+        display.style.cursor = "pointer";
+        display.title = "Click to edit marks";
+
+        const input = document.createElement("input");
+        input.type = "number";
+        input.min = "0";
+        input.max = "100";
+        input.value = student.marks != null ? student.marks : "";
+        input.className = "marks-edit";
+        input.style.display = "none";
+
+        display.addEventListener("click", () => {
+          display.style.display = "none";
+          input.style.display = "inline-block";
+          input.focus();
+        });
+
+        input.addEventListener("blur", async () => {
+          const value = input.value.trim();
+          if (value === "") {
+            input.style.display = "none";
+            display.style.display = "inline";
+            return;
+          }
+
+          const marks = Number(value);
+          if (!Number.isInteger(marks) || marks < 0 || marks > 100) {
+            showMessage("Marks must be an integer between 0 and 100.", "error");
+            input.value = student.marks != null ? student.marks : "";
+            input.style.display = "none";
+            display.style.display = "inline";
+            return;
+          }
+
+          if (marks !== student.marks) {
+            await updateMarks(student._id, marks);
+          }
+          input.style.display = "none";
+          display.style.display = "inline";
+        });
+
+        input.addEventListener("keydown", async (event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            input.blur();
+          }
+          if (event.key === "Escape") {
+            input.value = student.marks != null ? student.marks : "";
+            input.blur();
+          }
+        });
+
+        cell.appendChild(display);
+        cell.appendChild(input);
+        return cell;
+      }
+
+      function createActionsCell(student) {
+        const cell = document.createElement("td");
+        const deleteButton = document.createElement("button");
+        deleteButton.textContent = "Delete";
+        deleteButton.className = "delete-button";
+        deleteButton.addEventListener("click", () =>
+          deleteStudent(student._id),
+        );
+        cell.appendChild(deleteButton);
+        return cell;
+      }
+
+      async function addStudent(event) {
+        event.preventDefault();
+        const formData = new FormData(form);
+        const student = {
+          name: formData.get("name").trim(),
+          rollNumber: formData.get("rollNumber").trim(),
+          branch: formData.get("branch").trim(),
+          marks: formData.get("marks").trim(),
+        };
+
+        if (!student.name || !student.rollNumber) {
+          showMessage("Name and roll number are required.", "error");
+          return;
+        }
+        if (student.marks !== "") {
+          student.marks = Number(student.marks);
+        } else {
+          delete student.marks;
+        }
+
+        try {
+          const response = await fetch(apiBase, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(student),
+          });
+
+          if (!response.ok) {
+            const errorMessage = await parseApiError(response);
+            throw new Error(errorMessage || "Failed to add student");
+          }
+
+          form.reset();
+          showMessage("Student added successfully.", "success");
+          fetchStudents();
+        } catch (error) {
+          showMessage(error.message, "error");
+        }
+      }
+
+      async function deleteStudent(id) {
+        if (!confirm("Delete this student?")) {
+          return;
+        }
+
+        try {
+          const response = await fetch(`${apiBase}/${id}`, {
+            method: "DELETE",
+          });
+          if (!response.ok) {
+            const errorMessage = await parseApiError(response);
+            throw new Error(errorMessage || "Failed to delete student");
+          }
+          showMessage("Student deleted successfully.", "success");
+          fetchStudents();
+        } catch (error) {
+          showMessage(error.message, "error");
+        }
+      }
+
+      async function updateMarks(id, marks) {
+        try {
+          const response = await fetch(`${apiBase}/${id}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ marks }),
+          });
+          if (!response.ok) {
+            const errorMessage = await parseApiError(response);
+            throw new Error(errorMessage || "Failed to update marks");
+          }
+          showMessage("Marks updated successfully.", "success");
+          fetchStudents();
+        } catch (error) {
+          showMessage(error.message, "error");
+        }
+      }
+
+      function showMessage(text, type) {
+        messageEl.textContent = text;
+        messageEl.className = `message show ${type}`;
+        setTimeout(() => {
+          messageEl.textContent = "";
+          messageEl.className = "message";
+        }, 4000);
+      }
+    </script>
+  </body>
+</html>
